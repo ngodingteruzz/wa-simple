@@ -29,6 +29,8 @@ const env = {
   sessionBackupEnabled: (process.env.SESSION_BACKUP_ENABLED || 'true') !== 'false',
   sessionBackupIntervalMinutes: numberFromEnv('SESSION_BACKUP_INTERVAL_MINUTES', 30),
   sessionBackupKeep: numberFromEnv('SESSION_BACKUP_KEEP', 10),
+  sessionLockEnabled: (process.env.SESSION_LOCK_ENABLED || 'true') !== 'false',
+  sessionLockStaleMinutes: numberFromEnv('SESSION_LOCK_STALE_MINUTES', 10),
   whatsappBrowserName: process.env.WHATSAPP_BROWSER_NAME || 'Simple WA OTP',
   otpExpiresMinutes: numberFromEnv('OTP_EXPIRES_MINUTES', 5),
   otpRateLimitWindowMinutes: numberFromEnv('OTP_RATE_LIMIT_WINDOW_MINUTES', 15),
@@ -38,7 +40,11 @@ const env = {
   logLevel: process.env.LOG_LEVEL || 'info',
   baileysLogLevel: process.env.BAILEYS_LOG_LEVEL || 'silent',
   reconnectBaseDelayMs: numberFromEnv('RECONNECT_BASE_DELAY_MS', 3000),
-  reconnectMaxDelayMs: numberFromEnv('RECONNECT_MAX_DELAY_MS', 60000)
+  reconnectMaxDelayMs: numberFromEnv('RECONNECT_MAX_DELAY_MS', 60000),
+  reconnectStableAfterMs: numberFromEnv('RECONNECT_STABLE_AFTER_MS', 60000),
+  reconnectUnstableThreshold: numberFromEnv('RECONNECT_UNSTABLE_THRESHOLD', 5),
+  reconnectCooldownMs: numberFromEnv('RECONNECT_COOLDOWN_MS', 300000),
+  reconnectOnConnectionReplaced: (process.env.RECONNECT_ON_CONNECTION_REPLACED || 'false') === 'true'
 };
 
 if (!env.apiKey) {

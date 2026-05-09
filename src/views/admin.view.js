@@ -399,6 +399,7 @@ const renderAdminPage = () => `<!doctype html>
           </div>
           <p id="userInfo" class="muted">User WhatsApp belum terhubung.</p>
           <div id="statusMessage" class="message">Memuat status...</div>
+          <pre id="statusOutput" class="code-output"></pre>
         </section>
 
         <section class="panel">
@@ -481,6 +482,7 @@ const renderAdminPage = () => `<!doctype html>
     const messageForm = document.getElementById('messageForm');
     const sendMessage = document.getElementById('sendMessage');
     const statusMessage = document.getElementById('statusMessage');
+    const statusOutput = document.getElementById('statusOutput');
     const statusPill = document.getElementById('statusPill');
     const connectedPill = document.getElementById('connectedPill');
     const userInfo = document.getElementById('userInfo');
@@ -819,7 +821,8 @@ const renderAdminPage = () => `<!doctype html>
 
       const summary = 'Session files: ' + (stats.fileCount || 0) +
         ', backup: ' + backups.length +
-        ', latest: ' + (latest ? latest.name : 'none');
+        ', latest: ' + (latest ? latest.name : 'none') +
+        ', lock: ' + (stats.lock && stats.lock.active ? 'active pid ' + stats.lock.pid : 'clear');
       setMessage(sessionMessage, summary, stats.fileCount > 0 ? 'success' : 'error');
     };
 
@@ -834,8 +837,13 @@ const renderAdminPage = () => `<!doctype html>
         const data = await request('/admin/api/status');
         const connected = Boolean(data.connected);
         const status = data.status || 'unknown';
+        const reason = data.lastDisconnectReason || {};
+        const reasonText = reason.name
+          ? reason.name + (reason.statusCode ? ' (' + reason.statusCode + ')' : '')
+          : reason.message || '';
+        const hintText = reason.hint ? ' Hint: ' + reason.hint : '';
 
-        updatePill(statusPill, status, connected ? 'ok' : status === 'qr' ? 'warn' : 'danger');
+        updatePill(statusPill, status, connected ? 'ok' : status === 'qr' || status === 'cooldown' || status === 'locked' ? 'warn' : 'danger');
         updatePill(connectedPill, connected ? 'connected' : 'not connected', connected ? 'ok' : 'warn');
 
         if (data.user && data.user.id) {
@@ -850,10 +858,31 @@ const renderAdminPage = () => `<!doctype html>
         } else if (connected) {
           qrWrap.innerHTML = '<p>WhatsApp sudah terhubung. QR tidak diperlukan.</p>';
           statusMessage.textContent = 'Bot siap mengirim OTP dan notifikasi.';
+        } else if (status === 'locked') {
+          qrWrap.innerHTML = '<p>Session sedang dipakai proses Node.js lain. Stop proses lama dari hPanel, lalu restart app.</p>';
+          statusMessage.textContent = 'Status terakhir: locked.' + hintText;
+        } else if (status === 'cooldown') {
+          qrWrap.innerHTML = '<p>Koneksi terlalu sering putus cepat. Bot masuk cooldown agar tidak reconnect terus.</p>';
+          statusMessage.textContent = 'Status terakhir: cooldown. Reconnect berikutnya: ' + (data.nextReconnectAt || 'belum dijadwalkan') + '.' + hintText;
+        } else if (status === 'connection_replaced') {
+          qrWrap.innerHTML = '<p>Session digantikan koneksi lain. Pastikan hanya satu app memakai folder sessions ini.</p>';
+          statusMessage.textContent = 'Status terakhir: connection_replaced.' + hintText;
         } else {
           qrWrap.innerHTML = '<p>QR belum tersedia. Tunggu reconnect atau restart app dari hPanel.</p>';
-          statusMessage.textContent = 'Status terakhir: ' + status;
+          statusMessage.textContent = 'Status terakhir: ' + status + (reasonText ? '. Disconnect: ' + reasonText + '.' : '') + hintText;
         }
+
+        statusOutput.textContent = JSON.stringify({
+          status: data.status,
+          connected: data.connected,
+          reconnectAttempts: data.reconnectAttempts,
+          unstableDisconnects: data.unstableDisconnects,
+          nextReconnectAt: data.nextReconnectAt,
+          process: data.process,
+          sessionLock: data.sessionLock,
+          lastDisconnectReason: data.lastDisconnectReason,
+          connectionHistory: data.connectionHistory
+        }, null, 2);
       } catch (error) {
         if (String(error.message).includes('Invalid admin password')) {
           sessionStorage.removeItem(adminPasswordKey);

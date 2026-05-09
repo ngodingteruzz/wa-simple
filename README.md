@@ -10,7 +10,7 @@ Backend WhatsApp OTP ringan untuk aplikasi internal delivery project. Project in
 - Form test kirim pesan dari dashboard saat WhatsApp sudah terhubung
 - Session permanen memakai Baileys multi-file auth state di folder `sessions/`
 - Session Guard dengan backup otomatis ke folder `session-backups/`
-- Auto reconnect saat koneksi putus
+- Auto reconnect saat koneksi putus, dengan session lock dan cooldown anti reconnect loop
 - REST API Express dengan API key sederhana
 - OTP 6 digit, expired 5 menit
 - Rate limit OTP per nomor
@@ -70,6 +70,8 @@ SESSION_BACKUP_DIR=./session-backups
 SESSION_BACKUP_ENABLED=true
 SESSION_BACKUP_INTERVAL_MINUTES=30
 SESSION_BACKUP_KEEP=10
+SESSION_LOCK_ENABLED=true
+SESSION_LOCK_STALE_MINUTES=10
 CORS_ORIGIN=*
 ```
 
@@ -127,6 +129,8 @@ SESSION_BACKUP_DIR=./session-backups
 SESSION_BACKUP_ENABLED=true
 SESSION_BACKUP_INTERVAL_MINUTES=30
 SESSION_BACKUP_KEEP=10
+SESSION_LOCK_ENABLED=true
+SESSION_LOCK_STALE_MINUTES=10
 WHATSAPP_BROWSER_NAME=Internal Delivery Bot
 OTP_EXPIRES_MINUTES=5
 OTP_RATE_LIMIT_WINDOW_MINUTES=15
@@ -137,6 +141,10 @@ LOG_LEVEL=info
 BAILEYS_LOG_LEVEL=silent
 RECONNECT_BASE_DELAY_MS=3000
 RECONNECT_MAX_DELAY_MS=60000
+RECONNECT_STABLE_AFTER_MS=60000
+RECONNECT_UNSTABLE_THRESHOLD=5
+RECONNECT_COOLDOWN_MS=300000
+RECONNECT_ON_CONNECTION_REPLACED=false
 ```
 
 ### 4. Install Dependency
@@ -260,11 +268,33 @@ Jangan hapus kedua folder ini saat upload ulang project ke Hostinger. Kalau uplo
 Dashboard punya panel `Session Guard` untuk:
 
 - melihat jumlah file session
+- melihat session lock dan PID proses yang sedang memakai session
 - melihat backup yang tersedia
 - membuat backup manual
 - restore backup jika session rusak atau terhapus
 
 Setelah restore backup, restart aplikasi dari hPanel agar Baileys reconnect memakai session yang dipulihkan.
+
+## Jika Bot Down Up Terus
+
+Kalau status terlihat down, lalu up 1 detik, lalu down lagi terus-menerus, penyebab paling sering adalah dua proses Node.js memakai folder `sessions/` yang sama, atau WhatsApp menganggap koneksi lama digantikan koneksi baru.
+
+App ini punya pengaman:
+
+- `SESSION_LOCK_ENABLED=true` membuat file lock `sessions/.wa-session.lock`
+- status `locked` berarti ada proses lain yang masih memakai session
+- status `connection_replaced` berarti WhatsApp menutup koneksi karena session dipakai koneksi lain
+- status `cooldown` berarti koneksi terlalu sering putus cepat, jadi bot menunggu sebelum reconnect lagi
+
+Langkah perbaikan di Hostinger shared hosting:
+
+1. Buka `hPanel > Node.js App`
+2. Klik `Stop`
+3. Tunggu 10-20 detik sampai proses lama benar-benar mati
+4. Klik `Start`
+5. Buka dashboard dan cek panel `Status` serta `Session Guard`
+
+Jangan menjalankan app yang sama dari hPanel dan SSH secara bersamaan. Satu nomor WhatsApp dan satu folder `sessions/` hanya boleh dipakai oleh satu proses aktif.
 
 Jika QR tidak muncul:
 
@@ -382,6 +412,13 @@ Contoh response:
     "name": "Bot"
   },
   "reconnectAttempts": 0,
+  "unstableDisconnects": 0,
+  "nextReconnectAt": null,
+  "sessionLock": {
+    "enabled": true,
+    "active": true,
+    "pid": 12345
+  },
   "lastDisconnectReason": null
 }
 ```
