@@ -1,0 +1,39 @@
+{
+  "name": "simple-wa-otp-backend",
+  "version": "1.0.0",
+  "description": "Lightweight WhatsApp OTP backend using Node.js, Express, and Baileys without Puppeteer or Chromium.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "pm2": "pm2 start ecosystem.config.js",
+    "check": "node scripts/check-syntax.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "otp",
+    "baileys",
+    "express"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.0.0-rc10",
+    "axios": "^1.16.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "pino": "^10.3.1"
+  },
+  "overrides": {
+    "libsignal": {
+      "protobufjs": "^7.5.7"
+    },
+    "@whiskeysockets/libsignal-node": {
+      "protobufjs": "^7.5.7"
+    }
+  }
+}
