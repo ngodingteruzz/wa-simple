@@ -6,6 +6,7 @@ const { sendOtp, verifyOtp } = require('../controllers/otp.controller');
 const { sendMessage } = require('../controllers/message.controller');
 const { getStatus } = require('../controllers/status.controller');
 const { getCapabilities, executeAction } = require('../controllers/baileys.controller');
+const { showDocs, showBaileysDocs } = require('../controllers/docs.controller');
 const {
   showAdminPage,
   login,
@@ -22,6 +23,8 @@ router.get('/health', (req, res) => {
     message: 'WhatsApp OTP backend is running'
   });
 });
+router.get('/docs', showDocs);
+router.get('/docs/baileys', showBaileysDocs);
 
 router.post('/admin/api/login', login);
 router.get('/admin/api/status', requireAdminPassword, getAdminStatus);

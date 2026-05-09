@@ -139,11 +139,23 @@ const renderAdminPage = () => `<!doctype html>
       background: var(--accent-2);
     }
 
-    button.secondary {
+    button.secondary,
+    .button-link {
       width: auto;
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
+    }
+
+    .button-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      padding: 11px 14px;
+      text-decoration: none;
+      font-weight: 700;
+      min-height: 44px;
     }
 
     .actions {
@@ -372,6 +384,7 @@ const renderAdminPage = () => `<!doctype html>
           <p>Scan QR, cek koneksi, dan kirim pesan test dari dashboard ini.</p>
         </div>
         <div class="actions">
+          <a class="button-link" href="/docs" target="_blank" rel="noreferrer">Docs</a>
           <button id="refreshButton" class="secondary" type="button">Refresh</button>
           <button id="logoutButton" class="secondary" type="button">Keluar</button>
         </div>
