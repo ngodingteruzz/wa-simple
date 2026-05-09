@@ -21,6 +21,7 @@ class WhatsAppService {
     this.sock = null;
     this.status = 'idle';
     this.qrAvailable = false;
+    this.latestQr = null;
     this.user = null;
     this.lastDisconnectReason = null;
     this.reconnectAttempts = 0;
@@ -91,6 +92,7 @@ class WhatsAppService {
 
     if (qr) {
       this.qrAvailable = true;
+      this.latestQr = qr;
       this.status = 'qr';
       logger.info('WhatsApp QR is ready. Scan it from WhatsApp Linked Devices.');
     }
@@ -102,6 +104,7 @@ class WhatsAppService {
     if (connection === 'open') {
       this.status = 'open';
       this.qrAvailable = false;
+      this.latestQr = null;
       this.user = this.sock ? this.sock.user : null;
       this.lastDisconnectReason = null;
       this.reconnectAttempts = 0;
@@ -117,6 +120,7 @@ class WhatsAppService {
       this.sock = null;
       this.user = null;
       this.qrAvailable = false;
+      this.latestQr = null;
       this.status = loggedOut ? 'logged_out' : 'close';
       this.lastDisconnectReason = { statusCode, message };
 
@@ -207,6 +211,10 @@ class WhatsAppService {
       reconnectAttempts: this.reconnectAttempts,
       lastDisconnectReason: this.lastDisconnectReason
     };
+  }
+
+  getLatestQr() {
+    return this.latestQr;
   }
 
   stop() {

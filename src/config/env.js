@@ -22,6 +22,7 @@ const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: numberFromEnv('PORT', 3000),
   apiKey: process.env.API_KEY || '',
+  adminPassword: process.env.ADMIN_PASSWORD || process.env.API_KEY || '',
   corsOrigin: process.env.CORS_ORIGIN || '*',
   sessionDir: process.env.SESSION_DIR || './sessions',
   whatsappBrowserName: process.env.WHATSAPP_BROWSER_NAME || 'Simple WA OTP',

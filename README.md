@@ -5,6 +5,9 @@ Backend WhatsApp OTP ringan untuk aplikasi internal delivery project. Project in
 ## Fitur
 
 - Login WhatsApp via QR dari log aplikasi
+- Dashboard web di halaman utama dengan password admin
+- QR tampil langsung di dashboard setelah password benar
+- Form test kirim pesan dari dashboard saat WhatsApp sudah terhubung
 - Session permanen memakai Baileys multi-file auth state di folder `sessions/`
 - Auto reconnect saat koneksi putus
 - REST API Express dengan API key sederhana
@@ -60,6 +63,7 @@ Minimal isi yang wajib:
 NODE_ENV=production
 PORT=3000
 API_KEY=ganti-dengan-secret-yang-panjang
+ADMIN_PASSWORD=ganti-dengan-password-dashboard
 SESSION_DIR=./sessions
 CORS_ORIGIN=*
 ```
@@ -112,6 +116,7 @@ Tambahkan variable berikut di hPanel Node.js App atau lewat file `.env`:
 ```env
 NODE_ENV=production
 API_KEY=ganti-dengan-secret-yang-panjang
+ADMIN_PASSWORD=ganti-dengan-password-dashboard
 SESSION_DIR=./sessions
 WHATSAPP_BROWSER_NAME=Internal Delivery Bot
 OTP_EXPIRES_MINUTES=5
@@ -143,9 +148,40 @@ Di hPanel Node.js App, klik `Start` atau `Restart`.
 
 Jika memakai SSH dan Hostinger menyediakan command app manager, tetap prioritaskan tombol restart dari hPanel karena proses Node.js shared hosting dikelola oleh Hostinger.
 
+## Dashboard Web
+
+Buka domain/subdomain app:
+
+```text
+https://wa.example.com/
+```
+
+Halaman awal akan meminta password admin dari environment variable:
+
+```env
+ADMIN_PASSWORD=ganti-dengan-password-dashboard
+```
+
+Setelah password benar, dashboard akan menampilkan:
+
+- Status koneksi WhatsApp
+- QR login jika session belum tersambung
+- Info user WhatsApp jika sudah `connected`
+- Form test kirim pesan ke nomor Indonesia
+
+Password admin hanya untuk dashboard. Endpoint REST utama tetap memakai `API_KEY`.
+
+Jika butuh health check JSON, gunakan:
+
+```text
+https://wa.example.com/health
+```
+
 ## Cara Scan QR di Shared Hosting
 
-QR akan dicetak ke log aplikasi karena Baileys memakai `printQRInTerminal: true`.
+Cara paling mudah adalah buka dashboard di `/`, masukkan `ADMIN_PASSWORD`, lalu scan QR yang tampil di halaman.
+
+QR juga tetap dicetak ke log aplikasi karena Baileys memakai `printQRInTerminal: true`.
 
 Di hPanel:
 

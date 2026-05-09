@@ -1,18 +1,30 @@
 const { Router } = require('express');
 
 const { requireApiKey } = require('../middleware/apiKey.middleware');
+const { requireAdminPassword } = require('../middleware/adminAuth.middleware');
 const { sendOtp, verifyOtp } = require('../controllers/otp.controller');
 const { sendMessage } = require('../controllers/message.controller');
 const { getStatus } = require('../controllers/status.controller');
+const {
+  showAdminPage,
+  login,
+  getAdminStatus,
+  sendAdminMessage
+} = require('../controllers/admin.controller');
 const { sendSuccess } = require('../utils/response');
 
 const router = Router();
 
-router.get('/', (req, res) => {
+router.get('/', showAdminPage);
+router.get('/health', (req, res) => {
   return sendSuccess(res, {
     message: 'WhatsApp OTP backend is running'
   });
 });
+
+router.post('/admin/api/login', login);
+router.get('/admin/api/status', requireAdminPassword, getAdminStatus);
+router.post('/admin/api/send-message', requireAdminPassword, sendAdminMessage);
 
 router.use(requireApiKey);
 
