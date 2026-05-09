@@ -86,6 +86,10 @@ const renderAdminPage = () => `<!doctype html>
       align-items: start;
     }
 
+    .wide {
+      grid-column: 1 / -1;
+    }
+
     .hidden {
       display: none !important;
     }
@@ -97,12 +101,12 @@ const renderAdminPage = () => `<!doctype html>
       font-weight: 650;
     }
 
-    input, textarea, button {
+    input, textarea, select, button {
       width: 100%;
       font: inherit;
     }
 
-    input, textarea {
+    input, textarea, select {
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 11px 12px;
@@ -111,7 +115,7 @@ const renderAdminPage = () => `<!doctype html>
       outline: none;
     }
 
-    input:focus, textarea:focus {
+    input:focus, textarea:focus, select:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
     }
@@ -242,13 +246,93 @@ const renderAdminPage = () => `<!doctype html>
       word-break: break-word;
     }
 
+    .toolbox-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 1.25fr);
+      gap: 16px;
+      align-items: start;
+      margin-top: 14px;
+    }
+
+    .capability-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 440px;
+      overflow: auto;
+    }
+
+    .capability-item {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      padding: 10px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .capability-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+
+    .capability-item strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .capability-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .param-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field-help {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+
+    .checkbox-row input {
+      width: auto;
+    }
+
+    .preview-block {
+      margin-top: 12px;
+    }
+
     @media (max-width: 800px) {
       .app {
         width: min(100% - 24px, 1120px);
         padding-top: 18px;
       }
 
-      header, .grid {
+      header, .grid, .toolbox-grid, .param-grid {
         display: block;
       }
 
@@ -258,6 +342,10 @@ const renderAdminPage = () => `<!doctype html>
 
       .panel {
         margin-bottom: 14px;
+      }
+
+      .param-field {
+        margin-bottom: 12px;
       }
     }
   </style>
@@ -321,23 +409,35 @@ const renderAdminPage = () => `<!doctype html>
           <div id="sendMessage" class="message hidden"></div>
         </section>
 
-        <section class="panel">
+        <section class="panel wide">
           <h2>Baileys Toolbox</h2>
-          <p class="muted">Action advanced mengikuti whitelist dari dokumentasi Baileys. Pakai hanya untuk operator internal.</p>
-          <label for="actionName">Action</label>
-          <input id="actionName" placeholder="message.send">
-          <label for="actionParams">Params JSON</label>
-          <textarea id="actionParams" spellcheck="false">{
-  "to": "081234567890",
-  "type": "text",
-  "text": "Test dari Baileys toolbox"
-}</textarea>
-          <div class="actions">
-            <button id="runActionButton" type="button">Jalankan Action</button>
-            <button id="loadCapabilitiesButton" class="secondary" type="button">Lihat Capabilities</button>
+          <p class="muted">Semua action advanced yang di-whitelist tersedia sebagai GUI. Pilih kategori, pilih action, isi field, lalu jalankan.</p>
+          <div class="toolbox-grid">
+            <div>
+              <label for="categoryFilter">Kategori</label>
+              <select id="categoryFilter"></select>
+              <label for="actionSearch">Cari Action</label>
+              <input id="actionSearch" placeholder="contoh: group, privacy, message">
+              <div id="capabilityList" class="capability-list"></div>
+            </div>
+            <div>
+              <h2 id="selectedActionTitle">Pilih action</h2>
+              <p id="selectedActionDescription" class="muted">Daftar action akan dimuat setelah login.</p>
+              <form id="toolboxForm">
+                <div id="dynamicFields" class="param-grid"></div>
+                <div class="actions">
+                  <button id="runActionButton" type="submit">Jalankan Action</button>
+                  <button id="loadCapabilitiesButton" class="secondary" type="button">Reload Capabilities</button>
+                </div>
+              </form>
+              <div class="preview-block">
+                <label for="payloadPreview">Payload Preview</label>
+                <textarea id="payloadPreview" spellcheck="false"></textarea>
+              </div>
+              <div id="toolboxMessage" class="message hidden"></div>
+              <pre id="capabilitiesOutput" class="code-output"></pre>
+            </div>
           </div>
-          <div id="toolboxMessage" class="message hidden"></div>
-          <pre id="capabilitiesOutput" class="code-output"></pre>
         </section>
       </div>
     </section>
@@ -358,14 +458,22 @@ const renderAdminPage = () => `<!doctype html>
     const qrWrap = document.getElementById('qrWrap');
     const refreshButton = document.getElementById('refreshButton');
     const logoutButton = document.getElementById('logoutButton');
-    const actionName = document.getElementById('actionName');
-    const actionParams = document.getElementById('actionParams');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const actionSearch = document.getElementById('actionSearch');
+    const capabilityList = document.getElementById('capabilityList');
+    const selectedActionTitle = document.getElementById('selectedActionTitle');
+    const selectedActionDescription = document.getElementById('selectedActionDescription');
+    const toolboxForm = document.getElementById('toolboxForm');
+    const dynamicFields = document.getElementById('dynamicFields');
+    const payloadPreview = document.getElementById('payloadPreview');
     const runActionButton = document.getElementById('runActionButton');
     const loadCapabilitiesButton = document.getElementById('loadCapabilitiesButton');
     const toolboxMessage = document.getElementById('toolboxMessage');
     const capabilitiesOutput = document.getElementById('capabilitiesOutput');
 
     let refreshTimer = null;
+    let capabilities = [];
+    let selectedCapability = null;
 
     const getPassword = () => sessionStorage.getItem(adminPasswordKey);
 
@@ -409,6 +517,7 @@ const renderAdminPage = () => `<!doctype html>
       loginPanel.classList.add('hidden');
       dashboard.classList.remove('hidden');
       loadStatus();
+      loadCapabilities().catch((error) => setMessage(toolboxMessage, error.message, 'error'));
       refreshTimer = setInterval(loadStatus, 5000);
     };
 
@@ -424,6 +533,242 @@ const renderAdminPage = () => `<!doctype html>
     const updatePill = (element, text, state) => {
       element.textContent = text;
       element.className = 'pill ' + (state || '');
+    };
+
+    const schemaText = (schema) => String(schema || '').toLowerCase();
+
+    const isOptionalSchema = (schema) => schemaText(schema).includes('optional') || schemaText(schema).includes('default');
+
+    const enumOptions = (schema) => {
+      const firstPart = String(schema || '').split(' ')[0];
+      return firstPart.includes('|') ? firstPart.split('|').filter(Boolean) : [];
+    };
+
+    const fieldKind = (name, schema) => {
+      const text = schemaText(schema);
+      const enums = enumOptions(schema);
+
+      if (enums.length) return 'select';
+      if (text.includes('boolean')) return 'boolean';
+      if (text.includes('number')) return 'number';
+      if (text.includes('object') || text.includes('[]') || text.includes('wamessagekey')) return 'json';
+      if (name === 'url') return 'url';
+      return 'text';
+    };
+
+    const defaultValueFor = (name, schema) => {
+      const enums = enumOptions(schema);
+      if (name === 'to') return '081234567890';
+      if (name === 'text') return 'Test dari Baileys toolbox';
+      if (name === 'phones') return '["081234567890"]';
+      if (name === 'participants') return '["081234567890"]';
+      if (name === 'messageIds') return '[]';
+      if (name === 'jids') return '["081234567890"]';
+      if (name === 'values') return '["Opsi 1","Opsi 2"]';
+      if (name === 'contacts') return '[]';
+      if (name === 'keys') return '[]';
+      if (name === 'key') return '{}';
+      if (name === 'content') return '';
+      if (name === 'options') return '';
+      if (name === 'modification') return '{}';
+      if (name === 'contact') return '{}';
+      if (name === 'latitude') return '-8.6705';
+      if (name === 'longitude') return '115.2126';
+      if (name === 'selectableCount') return '1';
+      if (name === 'limit') return '10';
+      if (name === 'count') return '10';
+      if (name === 'since' || name === 'after' || name === 'duration' || name === 'startTime') return '0';
+      return enums[0] || '';
+    };
+
+    const groupedCategories = () => {
+      return Array.from(new Set(capabilities.map((capability) => capability.category))).sort();
+    };
+
+    const filteredCapabilities = () => {
+      const category = categoryFilter.value;
+      const query = actionSearch.value.trim().toLowerCase();
+
+      return capabilities.filter((capability) => {
+        const matchesCategory = category === 'all' || capability.category === category;
+        const haystack = (capability.name + ' ' + capability.description + ' ' + capability.category).toLowerCase();
+        return matchesCategory && (!query || haystack.includes(query));
+      });
+    };
+
+    const renderCategoryFilter = () => {
+      const current = categoryFilter.value || 'all';
+      const options = ['all', ...groupedCategories()];
+      categoryFilter.innerHTML = options.map((category) => {
+        const label = category === 'all' ? 'Semua kategori' : category;
+        return '<option value="' + category + '">' + label + '</option>';
+      }).join('');
+      categoryFilter.value = options.includes(current) ? current : 'all';
+    };
+
+    const renderCapabilityList = () => {
+      const items = filteredCapabilities();
+
+      if (!selectedCapability && items.length) {
+        selectedCapability = items[0];
+      }
+
+      capabilityList.innerHTML = items.map((capability) => {
+        const active = selectedCapability && selectedCapability.name === capability.name ? ' active' : '';
+        return '<button type="button" class="capability-item' + active + '" data-action="' + capability.name + '">' +
+          '<strong>' + capability.name + '</strong>' +
+          '<span>' + capability.description + '</span>' +
+          '</button>';
+      }).join('');
+
+      capabilityList.querySelectorAll('[data-action]').forEach((button) => {
+        button.addEventListener('click', () => selectCapability(button.dataset.action));
+      });
+    };
+
+    const selectCapability = (name) => {
+      selectedCapability = capabilities.find((capability) => capability.name === name) || capabilities[0] || null;
+      renderCapabilityList();
+      renderDynamicFields();
+      updatePayloadPreview();
+    };
+
+    const renderDynamicFields = () => {
+      if (!selectedCapability) {
+        selectedActionTitle.textContent = 'Pilih action';
+        selectedActionDescription.textContent = 'Belum ada action tersedia.';
+        dynamicFields.innerHTML = '';
+        return;
+      }
+
+      selectedActionTitle.textContent = selectedCapability.name;
+      selectedActionDescription.textContent = selectedCapability.description + ' Sumber: ' + selectedCapability.source;
+
+      const params = selectedCapability.params || {};
+      const entries = Object.entries(params);
+
+      if (!entries.length) {
+        dynamicFields.innerHTML = '<p class="muted">Action ini tidak membutuhkan parameter.</p>';
+        return;
+      }
+
+      dynamicFields.innerHTML = entries.map(([name, schema]) => {
+        const kind = fieldKind(name, schema);
+        const optional = isOptionalSchema(schema);
+        const full = kind === 'json' || name === 'text' || name === 'url' || name === 'description' || name === 'caption' || name === 'status' || name === 'message' || name === 'tokenBase64';
+        const fieldId = 'field_' + name;
+        const label = name + (optional ? ' (optional)' : '');
+        const help = String(schema || '');
+        const defaultValue = defaultValueFor(name, schema);
+
+        if (kind === 'boolean') {
+          return '<div class="param-field">' +
+            '<label>' + label + '</label>' +
+            '<div class="checkbox-row"><input id="' + fieldId + '" data-param="' + name + '" data-kind="boolean" type="checkbox">' +
+            '<span>' + help + '</span></div>' +
+            '</div>';
+        }
+
+        if (kind === 'select') {
+          const options = enumOptions(schema).map((option) => '<option value="' + option + '">' + option + '</option>').join('');
+          return '<div class="param-field">' +
+            '<label for="' + fieldId + '">' + label + '</label>' +
+            '<select id="' + fieldId + '" data-param="' + name + '" data-kind="select">' + options + '</select>' +
+            '<div class="field-help">' + help + '</div>' +
+            '</div>';
+        }
+
+        if (kind === 'json') {
+          return '<div class="param-field full">' +
+            '<label for="' + fieldId + '">' + label + '</label>' +
+            '<textarea id="' + fieldId + '" data-param="' + name + '" data-kind="json" spellcheck="false">' + defaultValue + '</textarea>' +
+            '<div class="field-help">' + help + '. Isi JSON valid, atau kosongkan jika optional.</div>' +
+            '</div>';
+        }
+
+        return '<div class="param-field' + (full ? ' full' : '') + '">' +
+          '<label for="' + fieldId + '">' + label + '</label>' +
+          '<input id="' + fieldId + '" data-param="' + name + '" data-kind="' + kind + '" type="' + (kind === 'number' ? 'number' : kind === 'url' ? 'url' : 'text') + '" value="' + defaultValue + '">' +
+          '<div class="field-help">' + help + '</div>' +
+          '</div>';
+      }).join('');
+
+      dynamicFields.querySelectorAll('[data-param]').forEach((field) => {
+        field.addEventListener('input', updatePayloadPreview);
+        field.addEventListener('change', updatePayloadPreview);
+      });
+    };
+
+    const readToolboxParams = () => {
+      const params = {};
+
+      dynamicFields.querySelectorAll('[data-param]').forEach((field) => {
+        const key = field.dataset.param;
+        const kind = field.dataset.kind;
+        const schema = selectedCapability.params[key];
+        const optional = isOptionalSchema(schema);
+
+        if (kind === 'boolean') {
+          if (field.checked || !optional) {
+            params[key] = field.checked;
+          }
+          return;
+        }
+
+        const value = field.value.trim();
+        if (!value && optional) {
+          return;
+        }
+
+        if (kind === 'number') {
+          params[key] = value ? Number(value) : 0;
+          return;
+        }
+
+        if (kind === 'json') {
+          if (!value) {
+            if (!optional) params[key] = schemaText(schema).includes('[]') ? [] : {};
+            return;
+          }
+
+          if (schemaText(schema).includes('[]') && !value.startsWith('[')) {
+            params[key] = value.split(',').map((item) => item.trim()).filter(Boolean);
+            return;
+          }
+
+          params[key] = JSON.parse(value);
+          return;
+        }
+
+        params[key] = value;
+      });
+
+      return params;
+    };
+
+    const updatePayloadPreview = () => {
+      if (!selectedCapability) {
+        payloadPreview.value = '';
+        return;
+      }
+
+      try {
+        payloadPreview.value = JSON.stringify({
+          action: selectedCapability.name,
+          params: readToolboxParams()
+        }, null, 2);
+      } catch (error) {
+        payloadPreview.value = 'JSON parameter belum valid: ' + error.message;
+      }
+    };
+
+    const loadCapabilities = async () => {
+      const data = await request('/admin/api/baileys/capabilities');
+      capabilities = data.capabilities || [];
+      renderCategoryFilter();
+      renderCapabilityList();
+      selectCapability((selectedCapability && selectedCapability.name) || (capabilities[0] && capabilities[0].name));
+      return data;
     };
 
     const loadStatus = async () => {
@@ -506,7 +851,7 @@ const renderAdminPage = () => `<!doctype html>
       clearMessage(toolboxMessage);
 
       try {
-        const data = await request('/admin/api/baileys/capabilities');
+        const data = await loadCapabilities();
         capabilitiesOutput.textContent = JSON.stringify(data, null, 2);
         setMessage(toolboxMessage, data.count + ' Baileys capabilities dimuat.', 'success');
       } catch (error) {
@@ -514,17 +859,25 @@ const renderAdminPage = () => `<!doctype html>
       }
     });
 
-    runActionButton.addEventListener('click', async () => {
+    categoryFilter.addEventListener('change', () => {
+      renderCapabilityList();
+      const first = filteredCapabilities()[0];
+      if (first) selectCapability(first.name);
+    });
+
+    actionSearch.addEventListener('input', () => {
+      renderCapabilityList();
+    });
+
+    toolboxForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
       clearMessage(toolboxMessage);
 
       try {
-        const params = JSON.parse(actionParams.value || '{}');
+        const payload = JSON.parse(payloadPreview.value);
         const data = await request('/admin/api/baileys/action', {
           method: 'POST',
-          body: JSON.stringify({
-            action: actionName.value,
-            params
-          })
+          body: JSON.stringify(payload)
         });
 
         capabilitiesOutput.textContent = JSON.stringify(data, null, 2);

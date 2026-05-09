@@ -168,7 +168,7 @@ Setelah password benar, dashboard akan menampilkan:
 - QR login jika session belum tersambung
 - Info user WhatsApp jika sudah `connected`
 - Form test kirim pesan ke nomor Indonesia
-- Baileys Toolbox untuk action advanced dari whitelist Baileys
+- Baileys Toolbox GUI untuk memilih kategori, memilih action, mengisi parameter, dan menjalankan action advanced
 
 Password admin hanya untuk dashboard. Endpoint REST utama tetap memakai `API_KEY`.
 
@@ -180,7 +180,7 @@ https://wa.example.com/health
 
 ## Baileys Toolbox
 
-Backend ini juga punya toolbox advanced berdasarkan dokumentasi Baileys dan type definitions package yang terpasang. Toolbox ini berguna untuk operator internal yang ingin memakai kemampuan Baileys selain OTP.
+Backend ini juga punya toolbox advanced berbasis GUI dan REST API berdasarkan dokumentasi Baileys serta type definitions package yang terpasang. Toolbox ini berguna untuk operator internal yang ingin memakai kemampuan Baileys selain OTP.
 
 Endpoint dengan API key:
 
@@ -208,6 +208,8 @@ Kategori action yang tersedia:
 - Chat modification, contacts, dan call link
 
 Dokumentasi lengkap payload ada di `BAILEYS_TOOLBOX.md`.
+
+Di dashboard, semua action tersebut muncul sebagai daftar kategori dan action. Parameter sederhana menjadi field GUI otomatis, sedangkan parameter kompleks seperti array/object tetap memakai textarea JSON agar cocok dengan struktur asli Baileys.
 
 ## Cara Scan QR di Shared Hosting
 

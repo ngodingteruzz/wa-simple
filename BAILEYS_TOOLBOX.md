@@ -29,6 +29,18 @@ GET /admin/api/baileys/capabilities
 POST /admin/api/baileys/action
 ```
 
+Di dashboard `/`, semua action juga tersedia sebagai GUI:
+
+1. Buka halaman utama.
+2. Login dengan `ADMIN_PASSWORD`.
+3. Buka panel `Baileys Toolbox`.
+4. Pilih kategori.
+5. Pilih action.
+6. Isi field yang muncul otomatis.
+7. Jalankan action.
+
+Field sederhana dirender sebagai input/select/checkbox. Field array atau object dirender sebagai textarea JSON karena struktur datanya mengikuti tipe Baileys seperti `WAMessageKey`, contacts, atau `ChatModification`.
+
 Body standar action:
 
 ```json
