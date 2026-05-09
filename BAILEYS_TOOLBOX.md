@@ -41,6 +41,8 @@ Di dashboard `/`, semua action juga tersedia sebagai GUI:
 
 Field sederhana dirender sebagai input/select/checkbox. Field array atau object dirender sebagai textarea JSON karena struktur datanya mengikuti tipe Baileys seperti `WAMessageKey`, contacts, atau `ChatModification`.
 
+Session WhatsApp sendiri diamankan lewat panel `Session Guard` di dashboard. Panel itu berada di luar Baileys Toolbox karena tugasnya menjaga folder multi-file auth state agar tidak hilang saat deploy atau restart.
+
 Body standar action:
 
 ```json

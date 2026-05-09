@@ -1,0 +1,225 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+const env = require('../config/env');
+const logger = require('../utils/logger');
+const { AppError } = require('../utils/errors');
+
+let backupTimer = null;
+
+const resolveWorkspacePath = (target) => path.resolve(process.cwd(), target);
+
+const sessionPath = () => resolveWorkspacePath(env.sessionDir);
+const backupPath = () => resolveWorkspacePath(env.sessionBackupDir);
+
+const ensureDirs = async () => {
+  await fs.mkdir(sessionPath(), { recursive: true });
+  await fs.mkdir(backupPath(), { recursive: true });
+};
+
+const exists = async (target) => {
+  try {
+    await fs.access(target);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const listFiles = async (dir) => {
+  if (!await exists(dir)) {
+    return [];
+  }
+
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...await listFiles(fullPath));
+    } else if (entry.isFile()) {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+};
+
+const getSessionStats = async () => {
+  await ensureDirs();
+
+  const files = await listFiles(sessionPath());
+  let totalBytes = 0;
+  let latestMtime = null;
+
+  for (const file of files) {
+    const stat = await fs.stat(file);
+    totalBytes += stat.size;
+
+    if (!latestMtime || stat.mtime > latestMtime) {
+      latestMtime = stat.mtime;
+    }
+  }
+
+  return {
+    sessionDir: env.sessionDir,
+    absoluteSessionDir: sessionPath(),
+    backupDir: env.sessionBackupDir,
+    absoluteBackupDir: backupPath(),
+    fileCount: files.length,
+    totalBytes,
+    latestModifiedAt: latestMtime ? latestMtime.toISOString() : null,
+    backupEnabled: env.sessionBackupEnabled,
+    backupIntervalMinutes: env.sessionBackupIntervalMinutes,
+    backupKeep: env.sessionBackupKeep
+  };
+};
+
+const backupName = () => {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return `sessions-${stamp}`;
+};
+
+const listBackups = async () => {
+  await ensureDirs();
+
+  const entries = await fs.readdir(backupPath(), { withFileTypes: true });
+  const backups = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith('sessions-')) {
+      continue;
+    }
+
+    const fullPath = path.join(backupPath(), entry.name);
+    const files = await listFiles(fullPath);
+    let totalBytes = 0;
+
+    for (const file of files) {
+      totalBytes += (await fs.stat(file)).size;
+    }
+
+    const stat = await fs.stat(fullPath);
+    backups.push({
+      name: entry.name,
+      path: fullPath,
+      createdAt: stat.birthtime.toISOString(),
+      modifiedAt: stat.mtime.toISOString(),
+      fileCount: files.length,
+      totalBytes
+    });
+  }
+
+  backups.sort((a, b) => b.name.localeCompare(a.name));
+  return backups;
+};
+
+const pruneBackups = async () => {
+  const backups = await listBackups();
+  const stale = backups.slice(env.sessionBackupKeep);
+
+  for (const backup of stale) {
+    await fs.rm(backup.path, { recursive: true, force: true });
+    logger.info({ backup: backup.name }, 'Pruned old session backup');
+  }
+};
+
+const createBackup = async (reason = 'manual') => {
+  await ensureDirs();
+
+  const files = await listFiles(sessionPath());
+  if (!files.length) {
+    throw new AppError('No session files found to backup', 404);
+  }
+
+  const destination = path.join(backupPath(), backupName());
+  await fs.cp(sessionPath(), destination, {
+    recursive: true,
+    force: true
+  });
+
+  await pruneBackups();
+
+  const backups = await listBackups();
+  const current = backups.find((backup) => backup.path === destination) || {
+    name: path.basename(destination),
+    path: destination
+  };
+
+  logger.info({ backup: current.name, reason }, 'Session backup created');
+  return current;
+};
+
+const restoreBackup = async (name) => {
+  if (!name || !/^sessions-[a-zA-Z0-9._-]+$/.test(name)) {
+    throw new AppError('Valid backup name is required', 400);
+  }
+
+  await ensureDirs();
+
+  const source = path.join(backupPath(), name);
+  if (!await exists(source)) {
+    throw new AppError('Session backup not found', 404);
+  }
+
+  const currentFiles = await listFiles(sessionPath());
+  if (currentFiles.length) {
+    await createBackup('before-restore');
+  }
+
+  await fs.rm(sessionPath(), { recursive: true, force: true });
+  await fs.mkdir(sessionPath(), { recursive: true });
+  await fs.cp(source, sessionPath(), {
+    recursive: true,
+    force: true
+  });
+
+  logger.warn({ backup: name }, 'Session backup restored. Restart the app to reconnect with restored session.');
+
+  return {
+    restored: true,
+    backup: name,
+    restartRequired: true
+  };
+};
+
+const startAutoBackup = () => {
+  if (!env.sessionBackupEnabled || backupTimer) {
+    return;
+  }
+
+  const intervalMs = Math.max(1, env.sessionBackupIntervalMinutes) * 60 * 1000;
+
+  backupTimer = setInterval(() => {
+    createBackup('scheduled').catch((error) => {
+      if (error.statusCode === 404) {
+        logger.debug('Skipped scheduled session backup because session is empty');
+        return;
+      }
+
+      logger.warn({ error }, 'Scheduled session backup failed');
+    });
+  }, intervalMs);
+
+  backupTimer.unref();
+};
+
+const stopAutoBackup = () => {
+  if (!backupTimer) {
+    return;
+  }
+
+  clearInterval(backupTimer);
+  backupTimer = null;
+};
+
+module.exports = {
+  ensureDirs,
+  getSessionStats,
+  listBackups,
+  createBackup,
+  restoreBackup,
+  startAutoBackup,
+  stopAutoBackup
+};

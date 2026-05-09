@@ -9,6 +9,7 @@ Backend WhatsApp OTP ringan untuk aplikasi internal delivery project. Project in
 - QR tampil langsung di dashboard setelah password benar
 - Form test kirim pesan dari dashboard saat WhatsApp sudah terhubung
 - Session permanen memakai Baileys multi-file auth state di folder `sessions/`
+- Session Guard dengan backup otomatis ke folder `session-backups/`
 - Auto reconnect saat koneksi putus
 - REST API Express dengan API key sederhana
 - OTP 6 digit, expired 5 menit
@@ -65,6 +66,10 @@ PORT=3000
 API_KEY=ganti-dengan-secret-yang-panjang
 ADMIN_PASSWORD=ganti-dengan-password-dashboard
 SESSION_DIR=./sessions
+SESSION_BACKUP_DIR=./session-backups
+SESSION_BACKUP_ENABLED=true
+SESSION_BACKUP_INTERVAL_MINUTES=30
+SESSION_BACKUP_KEEP=10
 CORS_ORIGIN=*
 ```
 
@@ -118,6 +123,10 @@ NODE_ENV=production
 API_KEY=ganti-dengan-secret-yang-panjang
 ADMIN_PASSWORD=ganti-dengan-password-dashboard
 SESSION_DIR=./sessions
+SESSION_BACKUP_DIR=./session-backups
+SESSION_BACKUP_ENABLED=true
+SESSION_BACKUP_INTERVAL_MINUTES=30
+SESSION_BACKUP_KEEP=10
 WHATSAPP_BROWSER_NAME=Internal Delivery Bot
 OTP_EXPIRES_MINUTES=5
 OTP_RATE_LIMIT_WINDOW_MINUTES=15
@@ -167,6 +176,7 @@ Setelah password benar, dashboard akan menampilkan:
 - Status koneksi WhatsApp
 - QR login jika session belum tersambung
 - Info user WhatsApp jika sudah `connected`
+- Session Guard untuk melihat jumlah file session, backup manual, dan restore backup
 - Form test kirim pesan ke nomor Indonesia
 - Baileys Toolbox GUI untuk memilih kategori, memilih action, mengisi parameter, dan menjalankan action advanced
 
@@ -230,6 +240,31 @@ WhatsApp > Settings > Linked Devices > Link a Device
 ```
 
 Setelah berhasil scan, session tersimpan di folder `sessions/`. Restart normal tidak perlu scan QR lagi.
+
+## Agar Session Tidak Hilang
+
+Session WhatsApp disimpan di folder:
+
+```text
+sessions/
+```
+
+Backup otomatis disimpan di:
+
+```text
+session-backups/
+```
+
+Jangan hapus kedua folder ini saat upload ulang project ke Hostinger. Kalau upload lewat File Manager, upload file source saja dan biarkan folder `sessions/` serta `session-backups/` tetap ada.
+
+Dashboard punya panel `Session Guard` untuk:
+
+- melihat jumlah file session
+- melihat backup yang tersedia
+- membuat backup manual
+- restore backup jika session rusak atau terhapus
+
+Setelah restore backup, restart aplikasi dari hPanel agar Baileys reconnect memakai session yang dipulihkan.
 
 Jika QR tidak muncul:
 
@@ -530,6 +565,7 @@ Http::withHeaders([
 
 - Gunakan nomor WhatsApp khusus operasional, bukan nomor pribadi utama.
 - Jangan commit `.env` dan folder `sessions/`.
+- Jangan commit atau hapus folder `session-backups/`.
 - Jangan upload `node_modules/`; jalankan `npm install` di hosting.
 - Pastikan folder aplikasi bisa ditulis oleh process Node.js agar `sessions/` bisa dibuat.
 - Gunakan HTTPS dari Hostinger SSL.

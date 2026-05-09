@@ -6,6 +6,7 @@ const routes = require('./src/routes');
 const { errorHandler, notFoundHandler } = require('./src/middleware/error.middleware');
 const otpService = require('./src/services/otp.service');
 const whatsappService = require('./src/services/whatsapp.service');
+const sessionService = require('./src/services/session.service');
 const logger = require('./src/utils/logger');
 
 const app = express();
@@ -28,6 +29,10 @@ const server = app.listen(env.port, () => {
   logger.info({ port: env.port, env: env.nodeEnv }, 'HTTP server started');
 
   otpService.startCleanup();
+  sessionService.ensureDirs().catch((error) => {
+    logger.error({ error }, 'Failed to ensure session directories');
+  });
+  sessionService.startAutoBackup();
   whatsappService.connect().catch((error) => {
     logger.error({ error }, 'Failed to start WhatsApp socket');
   });
@@ -39,6 +44,7 @@ const shutdown = (signal) => {
   server.close(() => {
     whatsappService.stop();
     otpService.stopCleanup();
+    sessionService.stopAutoBackup();
     process.exit(0);
   });
 

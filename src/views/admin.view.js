@@ -409,6 +409,22 @@ const renderAdminPage = () => `<!doctype html>
         </section>
 
         <section class="panel">
+          <h2>Session Guard</h2>
+          <p class="muted">Session tersimpan di folder lokal dan dibackup berkala. Jangan hapus folder sessions atau session-backups saat deploy.</p>
+          <div id="sessionMessage" class="message">Memuat info session...</div>
+          <div class="actions">
+            <button id="refreshSessionButton" class="secondary" type="button">Refresh Session</button>
+            <button id="backupSessionButton" type="button">Backup Sekarang</button>
+          </div>
+          <label for="backupSelect">Restore Backup</label>
+          <select id="backupSelect"></select>
+          <div class="actions">
+            <button id="restoreSessionButton" class="secondary" type="button">Restore Selected</button>
+          </div>
+          <pre id="sessionOutput" class="code-output"></pre>
+        </section>
+
+        <section class="panel">
           <h2>Test Kirim Pesan</h2>
           <form id="messageForm">
             <label for="phone">Nomor WhatsApp</label>
@@ -469,6 +485,12 @@ const renderAdminPage = () => `<!doctype html>
     const connectedPill = document.getElementById('connectedPill');
     const userInfo = document.getElementById('userInfo');
     const qrWrap = document.getElementById('qrWrap');
+    const sessionMessage = document.getElementById('sessionMessage');
+    const refreshSessionButton = document.getElementById('refreshSessionButton');
+    const backupSessionButton = document.getElementById('backupSessionButton');
+    const restoreSessionButton = document.getElementById('restoreSessionButton');
+    const backupSelect = document.getElementById('backupSelect');
+    const sessionOutput = document.getElementById('sessionOutput');
     const refreshButton = document.getElementById('refreshButton');
     const logoutButton = document.getElementById('logoutButton');
     const categoryFilter = document.getElementById('categoryFilter');
@@ -530,6 +552,7 @@ const renderAdminPage = () => `<!doctype html>
       loginPanel.classList.add('hidden');
       dashboard.classList.remove('hidden');
       loadStatus();
+      loadSessionInfo().catch((error) => setMessage(sessionMessage, error.message, 'error'));
       loadCapabilities().catch((error) => setMessage(toolboxMessage, error.message, 'error'));
       refreshTimer = setInterval(loadStatus, 5000);
     };
@@ -784,6 +807,28 @@ const renderAdminPage = () => `<!doctype html>
       return data;
     };
 
+    const renderSessionInfo = (data) => {
+      const stats = data.stats || {};
+      const backups = data.backups || [];
+      const latest = backups[0];
+
+      sessionOutput.textContent = JSON.stringify(data, null, 2);
+      backupSelect.innerHTML = backups.length
+        ? backups.map((backup) => '<option value="' + backup.name + '">' + backup.name + ' (' + backup.fileCount + ' files)</option>').join('')
+        : '<option value="">Belum ada backup</option>';
+
+      const summary = 'Session files: ' + (stats.fileCount || 0) +
+        ', backup: ' + backups.length +
+        ', latest: ' + (latest ? latest.name : 'none');
+      setMessage(sessionMessage, summary, stats.fileCount > 0 ? 'success' : 'error');
+    };
+
+    const loadSessionInfo = async () => {
+      const data = await request('/admin/api/session');
+      renderSessionInfo(data);
+      return data;
+    };
+
     const loadStatus = async () => {
       try {
         const data = await request('/admin/api/status');
@@ -859,6 +904,50 @@ const renderAdminPage = () => `<!doctype html>
     });
 
     refreshButton.addEventListener('click', loadStatus);
+
+    refreshSessionButton.addEventListener('click', async () => {
+      try {
+        await loadSessionInfo();
+      } catch (error) {
+        setMessage(sessionMessage, error.message, 'error');
+      }
+    });
+
+    backupSessionButton.addEventListener('click', async () => {
+      try {
+        const data = await request('/admin/api/session/backup', {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        setMessage(sessionMessage, 'Backup dibuat: ' + data.backup.name, 'success');
+        await loadSessionInfo();
+      } catch (error) {
+        setMessage(sessionMessage, error.message, 'error');
+      }
+    });
+
+    restoreSessionButton.addEventListener('click', async () => {
+      const name = backupSelect.value;
+      if (!name) {
+        setMessage(sessionMessage, 'Pilih backup dulu.', 'error');
+        return;
+      }
+
+      if (!confirm('Restore backup ' + name + '? Setelah restore, restart app dari hPanel.')) {
+        return;
+      }
+
+      try {
+        const data = await request('/admin/api/session/restore', {
+          method: 'POST',
+          body: JSON.stringify({ name })
+        });
+        setMessage(sessionMessage, data.message || 'Backup direstore. Restart app dari hPanel.', 'success');
+        await loadSessionInfo();
+      } catch (error) {
+        setMessage(sessionMessage, error.message, 'error');
+      }
+    });
 
     loadCapabilitiesButton.addEventListener('click', async () => {
       clearMessage(toolboxMessage);

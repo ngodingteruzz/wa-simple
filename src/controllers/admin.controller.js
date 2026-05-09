@@ -6,6 +6,7 @@ const { AppError } = require('../utils/errors');
 const { sendSuccess } = require('../utils/response');
 const { timingSafeEqualText } = require('../middleware/adminAuth.middleware');
 const whatsappService = require('../services/whatsapp.service');
+const sessionService = require('../services/session.service');
 const { renderAdminPage } = require('../views/admin.view');
 
 const showAdminPage = (req, res) => {
@@ -56,9 +57,47 @@ const sendAdminMessage = asyncHandler(async (req, res) => {
   });
 });
 
+const getSessionInfo = asyncHandler(async (req, res) => {
+  const [stats, backups] = await Promise.all([
+    sessionService.getSessionStats(),
+    sessionService.listBackups()
+  ]);
+
+  return sendSuccess(res, {
+    message: 'Session info fetched',
+    data: {
+      stats,
+      backups
+    }
+  });
+});
+
+const backupSession = asyncHandler(async (req, res) => {
+  const backup = await sessionService.createBackup('manual');
+
+  return sendSuccess(res, {
+    message: 'Session backup created',
+    data: {
+      backup
+    }
+  });
+});
+
+const restoreSession = asyncHandler(async (req, res) => {
+  const result = await sessionService.restoreBackup(req.body.name);
+
+  return sendSuccess(res, {
+    message: 'Session backup restored. Restart app from hPanel.',
+    data: result
+  });
+});
+
 module.exports = {
   showAdminPage,
   login,
   getAdminStatus,
-  sendAdminMessage
+  sendAdminMessage,
+  getSessionInfo,
+  backupSession,
+  restoreSession
 };

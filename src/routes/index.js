@@ -11,7 +11,10 @@ const {
   showAdminPage,
   login,
   getAdminStatus,
-  sendAdminMessage
+  sendAdminMessage,
+  getSessionInfo,
+  backupSession,
+  restoreSession
 } = require('../controllers/admin.controller');
 const { sendSuccess } = require('../utils/response');
 
@@ -31,6 +34,9 @@ router.get('/admin/api/status', requireAdminPassword, getAdminStatus);
 router.post('/admin/api/send-message', requireAdminPassword, sendAdminMessage);
 router.get('/admin/api/baileys/capabilities', requireAdminPassword, getCapabilities);
 router.post('/admin/api/baileys/action', requireAdminPassword, executeAction);
+router.get('/admin/api/session', requireAdminPassword, getSessionInfo);
+router.post('/admin/api/session/backup', requireAdminPassword, backupSession);
+router.post('/admin/api/session/restore', requireAdminPassword, restoreSession);
 
 router.use(requireApiKey);
 
