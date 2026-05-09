@@ -5,6 +5,7 @@ const { requireAdminPassword } = require('../middleware/adminAuth.middleware');
 const { sendOtp, verifyOtp } = require('../controllers/otp.controller');
 const { sendMessage } = require('../controllers/message.controller');
 const { getStatus } = require('../controllers/status.controller');
+const { getCapabilities, executeAction } = require('../controllers/baileys.controller');
 const {
   showAdminPage,
   login,
@@ -25,6 +26,8 @@ router.get('/health', (req, res) => {
 router.post('/admin/api/login', login);
 router.get('/admin/api/status', requireAdminPassword, getAdminStatus);
 router.post('/admin/api/send-message', requireAdminPassword, sendAdminMessage);
+router.get('/admin/api/baileys/capabilities', requireAdminPassword, getCapabilities);
+router.post('/admin/api/baileys/action', requireAdminPassword, executeAction);
 
 router.use(requireApiKey);
 
@@ -32,5 +35,7 @@ router.get('/status', getStatus);
 router.post('/send-otp', sendOtp);
 router.post('/verify-otp', verifyOtp);
 router.post('/send-message', sendMessage);
+router.get('/baileys/capabilities', getCapabilities);
+router.post('/baileys/action', executeAction);
 
 module.exports = router;

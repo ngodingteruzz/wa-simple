@@ -177,6 +177,18 @@ class WhatsAppService {
     }
   }
 
+  getSocket({ requireConnected = true } = {}) {
+    if (requireConnected) {
+      this.ensureConnected();
+    } else if (!this.sock) {
+      throw new AppError('WhatsApp socket is not initialized yet.', 503, {
+        status: this.status
+      });
+    }
+
+    return this.sock;
+  }
+
   async sendText(phone, message) {
     this.ensureConnected();
 
@@ -199,6 +211,26 @@ class WhatsAppService {
       to: normalizedPhone,
       jid: waUser.jid,
       messageId: result?.key?.id || null
+    };
+  }
+
+  async sendAnyMessage(jid, content, options = {}) {
+    this.ensureConnected();
+
+    if (!jid || typeof jid !== 'string') {
+      throw new AppError('jid is required', 400);
+    }
+
+    if (!content || typeof content !== 'object') {
+      throw new AppError('content object is required', 400);
+    }
+
+    const result = await this.sock.sendMessage(jid, content, options);
+
+    return {
+      jid,
+      messageId: result?.key?.id || null,
+      message: result || null
     };
   }
 

@@ -228,6 +228,20 @@ const renderAdminPage = () => `<!doctype html>
       font-size: 14px;
     }
 
+    .code-output {
+      max-height: 360px;
+      overflow: auto;
+      margin: 14px 0 0;
+      padding: 12px;
+      border-radius: 6px;
+      background: #101828;
+      color: #e4e7ec;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
     @media (max-width: 800px) {
       .app {
         width: min(100% - 24px, 1120px);
@@ -306,6 +320,25 @@ const renderAdminPage = () => `<!doctype html>
           </form>
           <div id="sendMessage" class="message hidden"></div>
         </section>
+
+        <section class="panel">
+          <h2>Baileys Toolbox</h2>
+          <p class="muted">Action advanced mengikuti whitelist dari dokumentasi Baileys. Pakai hanya untuk operator internal.</p>
+          <label for="actionName">Action</label>
+          <input id="actionName" placeholder="message.send">
+          <label for="actionParams">Params JSON</label>
+          <textarea id="actionParams" spellcheck="false">{
+  "to": "081234567890",
+  "type": "text",
+  "text": "Test dari Baileys toolbox"
+}</textarea>
+          <div class="actions">
+            <button id="runActionButton" type="button">Jalankan Action</button>
+            <button id="loadCapabilitiesButton" class="secondary" type="button">Lihat Capabilities</button>
+          </div>
+          <div id="toolboxMessage" class="message hidden"></div>
+          <pre id="capabilitiesOutput" class="code-output"></pre>
+        </section>
       </div>
     </section>
   </main>
@@ -325,6 +358,12 @@ const renderAdminPage = () => `<!doctype html>
     const qrWrap = document.getElementById('qrWrap');
     const refreshButton = document.getElementById('refreshButton');
     const logoutButton = document.getElementById('logoutButton');
+    const actionName = document.getElementById('actionName');
+    const actionParams = document.getElementById('actionParams');
+    const runActionButton = document.getElementById('runActionButton');
+    const loadCapabilitiesButton = document.getElementById('loadCapabilitiesButton');
+    const toolboxMessage = document.getElementById('toolboxMessage');
+    const capabilitiesOutput = document.getElementById('capabilitiesOutput');
 
     let refreshTimer = null;
 
@@ -462,6 +501,38 @@ const renderAdminPage = () => `<!doctype html>
     });
 
     refreshButton.addEventListener('click', loadStatus);
+
+    loadCapabilitiesButton.addEventListener('click', async () => {
+      clearMessage(toolboxMessage);
+
+      try {
+        const data = await request('/admin/api/baileys/capabilities');
+        capabilitiesOutput.textContent = JSON.stringify(data, null, 2);
+        setMessage(toolboxMessage, data.count + ' Baileys capabilities dimuat.', 'success');
+      } catch (error) {
+        setMessage(toolboxMessage, error.message, 'error');
+      }
+    });
+
+    runActionButton.addEventListener('click', async () => {
+      clearMessage(toolboxMessage);
+
+      try {
+        const params = JSON.parse(actionParams.value || '{}');
+        const data = await request('/admin/api/baileys/action', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: actionName.value,
+            params
+          })
+        });
+
+        capabilitiesOutput.textContent = JSON.stringify(data, null, 2);
+        setMessage(toolboxMessage, 'Action berhasil dijalankan.', 'success');
+      } catch (error) {
+        setMessage(toolboxMessage, error.message, 'error');
+      }
+    });
 
     logoutButton.addEventListener('click', () => {
       sessionStorage.removeItem(adminPasswordKey);
