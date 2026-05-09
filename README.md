@@ -4,7 +4,7 @@ Backend WhatsApp OTP ringan untuk aplikasi internal delivery project. Project in
 
 ## Fitur
 
-- Login WhatsApp via QR di terminal
+- Login WhatsApp via QR dari log aplikasi
 - Session permanen memakai Baileys multi-file auth state di folder `sessions/`
 - Auto reconnect saat koneksi putus
 - REST API Express dengan API key sederhana
@@ -12,211 +12,232 @@ Backend WhatsApp OTP ringan untuk aplikasi internal delivery project. Project in
 - Rate limit OTP per nomor
 - Validasi nomor Indonesia otomatis: `08xxxx` menjadi `628xxxx`
 - Logging sederhana dengan Pino
-- Siap jalan dengan PM2 di VPS kecil
+- Cocok untuk Hostinger shared hosting yang mendukung Node.js
+- PM2 config tetap tersedia jika nanti dipindah ke VPS
 
 ## Struktur Folder
 
 ```text
 .
-├── server.js
-├── package.json
-├── ecosystem.config.js
-├── .env.example
-├── src
-│   ├── config
-│   ├── controllers
-│   ├── middleware
-│   ├── routes
-│   ├── services
-│   └── utils
-└── sessions
+|-- server.js
+|-- package.json
+|-- package-lock.json
+|-- ecosystem.config.js
+|-- .env.example
+|-- scripts/
+|-- src/
+|   |-- config/
+|   |-- controllers/
+|   |-- middleware/
+|   |-- routes/
+|   |-- services/
+|   `-- utils/
+`-- sessions/
 ```
 
 Folder `sessions/` dibuat otomatis saat bot dijalankan dan tidak boleh dihapus kecuali ingin login ulang.
 
+## Catatan Penting untuk Shared Hosting
+
+Di Hostinger shared hosting, biasanya Anda tidak perlu dan tidak bisa setup PM2, Nginx, systemd, atau Certbot manual. Jalankan app lewat menu Node.js di hPanel.
+
+Pastikan paket hosting Anda menyediakan Node.js versi 20 atau lebih baru. Baileys terbaru membutuhkan Node.js `>=20.0.0`. Jika hPanel hanya menyediakan Node.js versi lebih rendah, app ini tidak akan jalan stabil dan perlu upgrade paket/fitur Node.js atau pindah ke VPS.
+
 ## Environment
 
-Copy file environment:
+Copy file environment jika Anda deploy via SSH:
 
 ```bash
 cp .env.example .env
 nano .env
 ```
 
-Minimal isi yang wajib diganti:
+Jika memakai hPanel Node.js App, Anda bisa isi variable dari menu Environment Variables.
+
+Minimal isi yang wajib:
 
 ```env
+NODE_ENV=production
 PORT=3000
 API_KEY=ganti-dengan-secret-yang-panjang
 SESSION_DIR=./sessions
+CORS_ORIGIN=*
 ```
 
-## Install di Hostinger VPS Ubuntu
+Catatan: beberapa shared hosting mengatur `PORT` otomatis. Jika Hostinger memberi port sendiri di hPanel, gunakan port dari hPanel atau biarkan environment Hostinger yang menentukan.
 
-Update server dan install dependency dasar:
+## Deploy di Hostinger Shared Hosting
 
-```bash
-sudo apt update
-sudo apt install -y curl git build-essential python3 make g++
+### 1. Upload Project
+
+Upload semua file project ke folder aplikasi Node.js, misalnya:
+
+```text
+/home/username/domains/wa.example.com/nodeapp/
 ```
 
-Install Node.js LTS dengan nvm:
+Jangan upload folder `node_modules/`. Folder itu dibuat ulang oleh `npm install`.
 
-```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-source ~/.bashrc
-nvm install --lts
-nvm use --lts
-node -v
-npm -v
+File yang perlu ada di hosting:
+
+```text
+server.js
+package.json
+package-lock.json
+src/
+scripts/
+.env
+.env.example
+ecosystem.config.js
+README.md
 ```
 
-Baileys terbaru membutuhkan Node.js `>=20.0.0`. Jika `node -v` lebih rendah dari 20, upgrade Node.js dulu.
+### 2. Buat Node.js App di hPanel
 
-Clone atau upload project ke VPS, lalu install dependency:
+Di Hostinger hPanel:
+
+1. Buka website/domain Anda
+2. Masuk ke menu Advanced atau Node.js
+3. Klik Create Application
+4. Pilih Node.js versi 20 atau lebih baru
+5. Application mode: `Production`
+6. Application root: folder project, contoh `nodeapp`
+7. Application startup file: `server.js`
+8. Application URL: domain/subdomain yang dipakai, contoh `https://wa.example.com`
+
+### 3. Set Environment Variables
+
+Tambahkan variable berikut di hPanel Node.js App atau lewat file `.env`:
+
+```env
+NODE_ENV=production
+API_KEY=ganti-dengan-secret-yang-panjang
+SESSION_DIR=./sessions
+WHATSAPP_BROWSER_NAME=Internal Delivery Bot
+OTP_EXPIRES_MINUTES=5
+OTP_RATE_LIMIT_WINDOW_MINUTES=15
+OTP_RATE_LIMIT_MAX=3
+OTP_VERIFY_MAX_ATTEMPTS=5
+REQUEST_BODY_LIMIT=1mb
+LOG_LEVEL=info
+BAILEYS_LOG_LEVEL=silent
+RECONNECT_BASE_DELAY_MS=3000
+RECONNECT_MAX_DELAY_MS=60000
+```
+
+### 4. Install Dependency
+
+Di hPanel Node.js App, klik tombol `Run NPM Install` jika tersedia.
+
+Jika Anda punya SSH:
 
 ```bash
-cd /var/www/simple-wa-bot
+cd ~/domains/wa.example.com/nodeapp
 npm install
-```
-
-Jalankan test sintaks dasar:
-
-```bash
 npm run check
 ```
 
-## Menjalankan dengan PM2
+### 5. Start atau Restart App
 
-Install PM2:
+Di hPanel Node.js App, klik `Start` atau `Restart`.
 
-```bash
-npm install -g pm2
-```
+Jika memakai SSH dan Hostinger menyediakan command app manager, tetap prioritaskan tombol restart dari hPanel karena proses Node.js shared hosting dikelola oleh Hostinger.
 
-Start aplikasi:
+## Cara Scan QR di Shared Hosting
 
-```bash
-pm2 start ecosystem.config.js
-```
+QR akan dicetak ke log aplikasi karena Baileys memakai `printQRInTerminal: true`.
 
-Simpan process list:
+Di hPanel:
 
-```bash
-pm2 save
-```
-
-Aktifkan auto-start setelah reboot:
-
-```bash
-pm2 startup
-```
-
-PM2 akan menampilkan perintah `sudo env PATH=... pm2 startup ...`. Copy dan jalankan perintah itu, lalu:
-
-```bash
-pm2 save
-```
-
-## Cara Scan QR
-
-Lihat log PM2:
-
-```bash
-pm2 logs simple-wa-otp-backend --lines 100
-```
-
-Saat pertama kali jalan, QR akan muncul di terminal log. Scan dari WhatsApp:
+1. Buka menu Node.js App
+2. Pilih aplikasi bot ini
+3. Buka Application Logs atau Logs
+4. Cari QR WhatsApp yang muncul saat app pertama kali start
+5. Scan dari WhatsApp:
 
 ```text
 WhatsApp > Settings > Linked Devices > Link a Device
 ```
 
-Setelah berhasil scan, session tersimpan di folder `sessions/`, sehingga QR tidak perlu discan ulang saat restart normal.
+Setelah berhasil scan, session tersimpan di folder `sessions/`. Restart normal tidak perlu scan QR lagi.
 
-## Restart Bot
+Jika QR tidak muncul:
+
+1. Cek endpoint `/status`
+2. Pastikan status bukan `open`
+3. Restart app dari hPanel
+4. Buka logs lagi
+5. Jika status `logged_out`, hapus folder `sessions/`, lalu restart app
+
+## Restart Bot di Shared Hosting
 
 Restart normal:
 
-```bash
-pm2 restart simple-wa-otp-backend
+```text
+hPanel > Node.js App > Restart
 ```
 
-Jika status `logged_out` dan ingin login ulang dari awal:
+Login ulang dari nol:
+
+```text
+hPanel > Node.js App > Stop
+hapus folder sessions/
+hPanel > Node.js App > Start
+buka logs dan scan QR baru
+```
+
+Jika punya SSH:
 
 ```bash
-pm2 stop simple-wa-otp-backend
+cd ~/domains/wa.example.com/nodeapp
 rm -rf sessions
-pm2 start ecosystem.config.js
-pm2 logs simple-wa-otp-backend --lines 100
 ```
 
-## Melihat Logs
+Lalu restart dari hPanel.
+
+## Melihat Logs di Shared Hosting
+
+Gunakan:
+
+```text
+hPanel > Node.js App > Logs
+```
+
+Jika tersedia SSH, lokasi log bisa berbeda tergantung konfigurasi Hostinger. Cara paling aman tetap lewat hPanel.
+
+## SSL dan Domain di Hostinger Shared Hosting
+
+Untuk shared hosting, SSL tidak perlu di-setup dengan Certbot. Aktifkan dari hPanel:
+
+```text
+hPanel > Websites > Manage > Security > SSL
+```
+
+Pastikan domain/subdomain aplikasi Node.js sudah memakai HTTPS sebelum dipakai dari Laravel atau aplikasi internal.
+
+## Reverse Proxy di Shared Hosting
+
+Tidak perlu setup Nginx manual. hPanel Node.js App sudah menghubungkan URL aplikasi ke process Node.js.
+
+Gunakan konfigurasi Nginx hanya kalau Anda pindah ke VPS.
+
+## Opsional: PM2 Jika Nanti Pindah ke VPS
+
+File `ecosystem.config.js` sudah disediakan, tapi tidak dipakai di Hostinger shared hosting.
+
+Jika nanti pindah ke VPS:
+
+```bash
+npm install -g pm2
+pm2 start ecosystem.config.js
+pm2 save
+pm2 startup
+```
+
+Untuk logs PM2:
 
 ```bash
 pm2 logs simple-wa-otp-backend
-pm2 logs simple-wa-otp-backend --lines 200
-pm2 monit
-```
-
-## Setup Reverse Proxy Nginx
-
-Install Nginx:
-
-```bash
-sudo apt install -y nginx
-```
-
-Buat config:
-
-```bash
-sudo nano /etc/nginx/sites-available/simple-wa-bot
-```
-
-Isi config, ganti `wa.example.com` dengan domain Anda:
-
-```nginx
-server {
-    listen 80;
-    server_name wa.example.com;
-
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-Aktifkan site:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/simple-wa-bot /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-## Setup SSL
-
-Install Certbot:
-
-```bash
-sudo apt install -y certbot python3-certbot-nginx
-```
-
-Generate SSL:
-
-```bash
-sudo certbot --nginx -d wa.example.com
-```
-
-Cek auto-renew:
-
-```bash
-sudo certbot renew --dry-run
 ```
 
 ## API Authentication
@@ -369,7 +390,7 @@ OTP_RATE_LIMIT_MAX=3
 
 Artinya satu nomor hanya bisa meminta OTP maksimal 3 kali per 15 menit.
 
-OTP disimpan sementara dengan `Map()` memory cache. Jika process restart, OTP yang belum diverifikasi akan hilang. Ini sesuai untuk service ringan di satu VPS. Jangan jalankan PM2 dalam mode cluster karena session WhatsApp dan OTP memory cache hanya aman untuk satu instance.
+OTP disimpan sementara dengan `Map()` memory cache. Jika process restart, OTP yang belum diverifikasi akan hilang. Ini sesuai untuk service ringan di satu shared hosting selama process hanya berjalan satu instance.
 
 ## Contoh Integrasi Laravel
 
@@ -439,7 +460,9 @@ Http::withHeaders([
 
 - Gunakan nomor WhatsApp khusus operasional, bukan nomor pribadi utama.
 - Jangan commit `.env` dan folder `sessions/`.
-- Batasi akses endpoint dengan firewall atau allowlist IP jika memungkinkan.
-- Pastikan domain sudah memakai HTTPS sebelum dipakai aplikasi utama.
-- Backup folder `sessions/` jika ingin memindahkan bot ke VPS lain tanpa scan ulang.
+- Jangan upload `node_modules/`; jalankan `npm install` di hosting.
+- Pastikan folder aplikasi bisa ditulis oleh process Node.js agar `sessions/` bisa dibuat.
+- Gunakan HTTPS dari Hostinger SSL.
+- Batasi akses endpoint dengan API key kuat dan domain internal jika memungkinkan.
+- Backup folder `sessions/` jika ingin memindahkan bot tanpa scan ulang.
 - Baileys bukan API resmi WhatsApp Business. Untuk kebutuhan compliance tinggi, gunakan WhatsApp Business Platform resmi.
